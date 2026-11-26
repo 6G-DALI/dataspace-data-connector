@@ -18,19 +18,12 @@ import org.eclipse.edc.connector.dataplane.spi.pipeline.PipelineService;
 import org.eclipse.edc.runtime.metamodel.annotation.Inject;
 import org.eclipse.edc.spi.system.ServiceExtension;
 import org.eclipse.edc.spi.system.ServiceExtensionContext;
-import org.eclipse.edc.runtime.metamodel.annotation.Setting;
 
 /**
  * Extension that registers a MinIO-based streaming data source.
  * Polls a MinIO bucket for new objects.
  */
 public class MinioFilesDataSourceExtension implements ServiceExtension {
-    
-    @Setting(value = "Piveau Hub Repo API URL for dataset registration")
-    private static final String PIVEAU_API_URL = "edc.external.api.url";
-    
-    @Setting(value = "API key for Piveau Hub Repo")
-    private static final String PIVEAU_API_KEY = "edc.external.api.key";
     
     @Override
     public String name() {
