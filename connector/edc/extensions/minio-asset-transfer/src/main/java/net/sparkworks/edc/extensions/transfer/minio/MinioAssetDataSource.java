@@ -25,6 +25,10 @@ import org.eclipse.edc.spi.monitor.Monitor;
 
 import java.io.Closeable;
 import java.io.InputStream;
+import java.net.ConnectException;
+import java.net.NoRouteToHostException;
+import java.net.SocketTimeoutException;
+import java.net.UnknownHostException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
@@ -34,6 +38,9 @@ import java.util.stream.Stream;
  * for transfer. One-shot read — no polling or file watching.
  */
 public class MinioAssetDataSource implements DataSource, Closeable {
+
+    private static final int MAX_ATTEMPTS = 4;
+    private static final long INITIAL_BACKOFF_MS = 2000;
 
     private final MinioClient minioClient;
     private final String bucketName;
@@ -54,26 +61,7 @@ public class MinioAssetDataSource implements DataSource, Closeable {
     @Override
     public StreamResult<Stream<Part>> openPartStream() {
         try {
-            Iterable<Result<Item>> results = minioClient.listObjects(
-                ListObjectsArgs.builder()
-                    .bucket(bucketName)
-                    .prefix(prefix)
-                    .recursive(true)
-                    .build()
-            );
-
-            List<Part> parts = new ArrayList<>();
-            for (Result<Item> result : results) {
-                Item item = result.get();
-                String objectName = item.objectName();
-
-                if (objectName.endsWith("/")) {
-                    continue;
-                }
-
-                monitor.info("Transferring object: " + objectName + " (size: " + item.size() + ")");
-                parts.add(new MinioAssetPart(item, minioClient, bucketName));
-            }
+            List<Part> parts = listPartsWithRetry();
 
             if (parts.isEmpty()) {
                 monitor.warning("No objects found in bucket '" + bucketName + "' with prefix '" + prefix + "'");
@@ -87,6 +75,68 @@ public class MinioAssetDataSource implements DataSource, Closeable {
             monitor.severe("Failed to list objects in MinIO bucket: " + bucketName, e);
             return StreamResult.error("Failed to list MinIO objects: " + e.getMessage());
         }
+    }
+
+    /**
+     * Lists the objects, retrying with backoff on transient network errors (e.g. a temporary DNS
+     * failure) so a short outage does not terminate the transfer.
+     */
+    private List<Part> listPartsWithRetry() throws Exception {
+        for (int attempt = 1; ; attempt++) {
+            try {
+                return listParts();
+            } catch (Exception e) {
+                if (attempt >= MAX_ATTEMPTS || !isTransient(e)) {
+                    throw e;
+                }
+                long delayMs = INITIAL_BACKOFF_MS * (1L << (attempt - 1));
+                monitor.warning("Transient error listing MinIO bucket '" + bucketName + "' (attempt " + attempt + "/"
+                        + MAX_ATTEMPTS + "): " + e.getMessage() + ". Retrying in " + delayMs + " ms");
+                try {
+                    Thread.sleep(delayMs);
+                } catch (InterruptedException ie) {
+                    Thread.currentThread().interrupt();
+                    throw ie;
+                }
+            }
+        }
+    }
+
+    private List<Part> listParts() throws Exception {
+        Iterable<Result<Item>> results = minioClient.listObjects(
+            ListObjectsArgs.builder()
+                .bucket(bucketName)
+                .prefix(prefix)
+                .recursive(true)
+                .build()
+        );
+
+        List<Part> parts = new ArrayList<>();
+        for (Result<Item> result : results) {
+            Item item = result.get();
+            String objectName = item.objectName();
+
+            if (objectName.endsWith("/")) {
+                continue;
+            }
+
+            monitor.info("Transferring object: " + objectName + " (size: " + item.size() + ")");
+            parts.add(new MinioAssetPart(item, minioClient, bucketName));
+        }
+        return parts;
+    }
+
+    private static boolean isTransient(Throwable t) {
+        for (Throwable c = t; c != null; c = c.getCause()) {
+            if (c instanceof UnknownHostException || c instanceof ConnectException
+                    || c instanceof SocketTimeoutException || c instanceof NoRouteToHostException) {
+                return true;
+            }
+            if (c.getCause() == c) {
+                break;
+            }
+        }
+        return false;
     }
 
     @Override
