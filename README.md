@@ -1,13 +1,10 @@
 # EDC Connector - SparkWorks
 
-Custom Eclipse Dataspace Connector (EDC) implementation with enhanced capabilities and monitoring dashboard.
+Custom Eclipse Dataspace Connector (EDC) implementation with enhanced capabilities.
 
 ## Overview
 
-This repository contains:
-
-1. **Custom EDC Connector** - Extended EDC connector with custom extensions for specific use cases
-2. **Web Dashboard** - Lightweight monitoring interface for EDC management
+This repository contains a custom EDC connector with extensions for specific use cases.
 
 ## Repository Structure
 
@@ -20,12 +17,6 @@ This repository contains:
 │       │   └── http-data-sink/
 │       └── connectors/          # Connector implementations
 │           └── ac3-uc1/        # AC3 Use Case 1 connector
-│
-└── connector-ui/                # Web-based dashboard (HTML/Docker)
-    ├── src/
-    │   └── dashboard.html
-    ├── Dockerfile
-    └── docker-compose.yml
 ```
 
 ## Prerequisites
@@ -33,10 +24,6 @@ This repository contains:
 ### For Connector
 - Java 17 or higher
 - Gradle 7.x or higher (wrapper included)
-
-### For Dashboard
-- Docker and Docker Compose (for containerized deployment)
-- Or any modern web browser (for standalone HTML)
 
 ## Quick Start
 
@@ -59,29 +46,6 @@ Run a specific connector (example):
 ./gradlew :edc:connectors:ac3-uc1:build
 ```
 
-### Running the Dashboard
-
-#### Using Docker Compose (Recommended)
-
-```bash
-cd connector-ui
-docker-compose up -d
-```
-
-Access the dashboard at http://localhost:8080
-
-#### Using Docker CLI
-
-```bash
-cd connector-ui
-docker build -t edc-connector-ui .
-docker run -d -p 8080:80 -e API_URL=http://localhost:18181/management edc-connector-ui
-```
-
-#### Standalone (No Docker)
-
-Open `connector-ui/src/dashboard.html` directly in a web browser.
-
 ## Custom Extensions
 
 ### Transfer Recovery Extension
@@ -101,23 +65,6 @@ Pre-configured connector implementation for AC3 Use Case 1, including:
 - Specific protocol implementations
 - Use case-specific asset management
 
-## Dashboard Features
-
-The web dashboard provides real-time monitoring and management:
-
-- **Assets Management** - View and monitor data assets
-- **Contract Definitions** - Track contract offerings
-- **Contract Agreements** - Monitor active agreements
-- **Contract Negotiations** - Track negotiation status
-- **Transfer Processes** - Monitor data transfers
-- **Policy Definitions** - View policy configurations
-
-**Key Features:**
-- Auto-refresh every 10 seconds
-- Configurable API endpoint
-- Responsive design
-- RESTful API integration with EDC Management API v3
-
 ## Configuration
 
 ### Connector Configuration
@@ -130,20 +77,6 @@ Configure the connector using standard EDC configuration approaches:
 
 Refer to [Eclipse EDC documentation](https://eclipse-edc.github.io) for detailed configuration options.
 
-### Dashboard Configuration
-
-Configure via environment variable:
-
-```bash
-export API_URL=http://your-edc-host:port/management
-```
-
-Or in `docker-compose.yml`:
-```yaml
-environment:
-  - API_URL=http://edc-connector:18181/management
-```
-
 ## Development
 
 ### Building from Source
@@ -152,12 +85,6 @@ environment:
 ```bash
 cd connector
 ./gradlew clean build
-```
-
-#### Dashboard
-```bash
-cd connector-ui
-./build.sh  # Builds Docker image
 ```
 
 ### Running Tests
@@ -194,7 +121,7 @@ Configuration files:
 
 ### Complete Stack Deployment
 
-To deploy both connector and dashboard together, create a custom `docker-compose.yml`:
+To deploy the connector, create a custom `docker-compose.yml`:
 
 ```yaml
 version: '3.8'
@@ -208,15 +135,6 @@ services:
     environment:
       - EDC_CONNECTOR_NAME=provider
       # Add your connector configuration
-
-  edc-dashboard:
-    image: edc-connector-ui:latest
-    ports:
-      - "8080:80"
-    environment:
-      - API_URL=http://edc-connector:18181/management
-    depends_on:
-      - edc-connector
 ```
 
 ## Troubleshooting
@@ -233,23 +151,6 @@ services:
 ```bash
 # Run with detailed output
 ./gradlew test --info
-```
-
-### Dashboard Issues
-
-**Cannot connect to API:**
-- Verify the EDC connector is running
-- Check the API_URL configuration
-- Ensure CORS is properly configured on the EDC connector
-- Check network connectivity between dashboard and connector
-
-**Dashboard not loading:**
-```bash
-# Check container logs
-docker logs edc-connector-ui
-
-# Verify container is running
-docker ps | grep edc-connector-ui
 ```
 
 ## Security Considerations
@@ -281,6 +182,3 @@ Ensure all tests pass and code follows the Checkstyle rules before submitting.
 
 Apache License 2.0
 
----
-
-For detailed information about the dashboard component, see [connector-ui/README.md](connector-ui/README.md).

@@ -44,48 +44,25 @@ docker run -d \
 
 ---
 
-## 2. Deploy Connector UI
+## 1b. Deploy DALI Facility Connector
 
-**File:** `deploy-connector-ui.yml`
+**File:** `deploy-dali-facility-connector.yml`
 
 ### Purpose
-Builds and publishes the EDC Connector Web UI Docker image to GitHub Container Registry (ghcr.io).
+Builds and publishes the DALI Facility Connector Docker image to GitHub Container Registry (ghcr.io). This is the
+connector that serves the distributions registered in Piveau; see
+`connector/edc/connectors/dali-facility-connector/README.md`.
 
 ### Trigger
-- **Manual only** (`workflow_dispatch`) - Run on demand from the GitHub Actions UI
+- **Manual only** (`workflow_dispatch`). Unlike the testbed connector, a push to `master` does not publish it.
 
 ### What it does
-1. Checks out the repository
-2. Builds Docker image from `connector-ui/Dockerfile` for `linux/amd64`
-3. Pushes to GitHub Container Registry as `ghcr.io/<owner>/connector-ui`
-
-### How to run
-1. Go to the **Actions** tab in your GitHub repository
-2. Select **Deploy Connector UI** from the workflows list
-3. Click **Run workflow** button
-4. Select the branch you want to build from
-5. Click **Run workflow**
-
-### Output
-Image tags:
-- `ghcr.io/<owner>/connector-ui:latest`
-- `ghcr.io/<owner>/connector-ui:<branch>`
-- `ghcr.io/<owner>/connector-ui:<branch>-<sha>`
-- `ghcr.io/<owner>/connector-ui:<version>` (if tagged with semver)
+Same steps as the testbed workflow, for `connector/edc/connectors/dali-facility-connector`, and pushes
+`ghcr.io/<owner>/6gdali-facility-connector` as `latest`, `<branch>` and `<branch>-<sha>`.
 
 ### Usage
-```bash
-# Pull the image
-docker pull ghcr.io/<owner>/connector-ui:latest
-
-# Run the UI
-docker run -d \
-  -p 8080:80 \
-  -e API_URL=http://localhost:18181/management \
-  ghcr.io/<owner>/connector-ui:latest
-
-# Access at http://localhost:8080
-```
+The image has no configuration in it: mount a `connector.properties` at `/usr/src/app/connector.properties`.
+See the connector README.
 
 ---
 
