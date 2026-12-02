@@ -1,184 +1,132 @@
 # EDC Connector - SparkWorks
 
-Custom Eclipse Dataspace Connector (EDC) implementation with enhanced capabilities.
+Custom Eclipse Dataspace Connector (EDC) runtimes and extensions, built with Gradle on Java 17. The connectors
+exchange data over the Dataspace Protocol (DSP) and are managed through the EDC Management API.
 
-## Overview
-
-This repository contains a custom EDC connector with extensions for specific use cases.
-
-## Repository Structure
+## Repository structure
 
 ```
-├── connector/                    # Custom EDC Connector (Java/Gradle)
-│   └── edc/
-│       ├── extensions/          # Custom EDC extensions
-│       │   ├── transfer-recovery/
-│       │   ├── http-streaming-datasource/
-│       │   └── http-data-sink/
-│       └── connectors/          # Connector implementations
-│           └── ac3-uc1/        # AC3 Use Case 1 connector
+connector/                       Gradle build (root project "connector")
+├── edc/
+│   ├── connectors/              Runnable connectors, one Gradle module each
+│   │   ├── ac3-uc1/
+│   │   └── dali-testbed-connector/
+│   └── extensions/              Custom EDC extensions
+│       ├── catalog-ui/
+│       ├── health-endpoint/
+│       ├── http-data-sink/
+│       ├── local-files-datasource/
+│       ├── minio-asset-transfer/
+│       ├── minio-data-sink/
+│       ├── minio-files-datasource/
+│       ├── piveau-data-sink/
+│       └── transfer-recovery/
+├── gradle/libs.versions.toml    Dependency versions, including the EDC version
+└── resources/                   Checkstyle configuration
+devops/6gdali/                   Deployment files and helper scripts
+.github/workflows/               CI/CD workflows (see .github/workflows/README.md)
 ```
 
 ## Prerequisites
 
-### For Connector
-- Java 17 or higher
-- Gradle 7.x or higher (wrapper included)
+- Java 17 or later
+- Docker, only to build or run the container images
 
-## Quick Start
+The Gradle wrapper is included, so no separate Gradle installation is needed.
 
-### Running the Connector
+## Build and test
 
-Navigate to the connector directory and build:
-
-```bash
-cd connector
-./gradlew build
-```
-
-Run tests:
-```bash
-./gradlew test
-```
-
-Run a specific connector (example):
-```bash
-./gradlew :edc:connectors:ac3-uc1:build
-```
-
-## Custom Extensions
-
-### Transfer Recovery Extension
-Provides enhanced transfer recovery capabilities with automatic retry and failure handling mechanisms.
-
-### HTTP Streaming Datasource Extension
-Enables streaming data sources over HTTP for efficient large-file transfers.
-
-### HTTP Data Sink Extension
-Implements HTTP-based data sink for receiving transferred data.
-
-## Connector Implementations
-
-### AC3-UC1 Connector
-Pre-configured connector implementation for AC3 Use Case 1, including:
-- Custom policy configurations
-- Specific protocol implementations
-- Use case-specific asset management
-
-## Configuration
-
-### Connector Configuration
-
-Configure the connector using standard EDC configuration approaches:
-
-1. **System Properties**: `-Dedc.property.name=value`
-2. **Environment Variables**: `EDC_PROPERTY_NAME=value`
-3. **Configuration Files**: Place in resources directory
-
-Refer to [Eclipse EDC documentation](https://eclipse-edc.github.io) for detailed configuration options.
-
-## Development
-
-### Building from Source
-
-#### Connector
-```bash
-cd connector
-./gradlew clean build
-```
-
-### Running Tests
+Run all commands from the `connector` directory.
 
 ```bash
 cd connector
-./gradlew test
-```
-
-For specific test categories:
-```bash
+./gradlew build                  # compile, test and check everything
+./gradlew test                   # unit tests only
+./gradlew checkstyleMain         # code style
 ./gradlew test --tests "ClassName"
 ```
 
-### Code Quality
-
-The project uses Checkstyle for code quality enforcement:
+Build one connector as a runnable fat jar (`build/libs/connector.jar` inside the connector module):
 
 ```bash
-./gradlew checkstyleMain
+./gradlew :edc:connectors:dali-testbed-connector:assemble
 ```
 
-Configuration files:
-- `connector/resources/checkstyle-config.xml`
-- `connector/resources/suppressions.xml`
+The EDC version is set in `connector/gradle/libs.versions.toml`.
 
-## API Compatibility
+## Connectors
 
-- **EDC Version**: Compatible with EDC 0.15.0-SNAPSHOT
-- **Management API**: v3
-- **DSP Protocol**: Supports multiple versions (0.8, 2024/1, 2025/1)
+### dali-testbed-connector
 
-## Docker Deployment
+The connector for the 6G-DALI testbed. It combines:
 
-### Complete Stack Deployment
+- DSP and the Management API, the latter protected by an API key (`web.http.management.auth.type=tokenbased`
+  with `web.http.management.auth.key`).
+- Control-plane stores in PostgreSQL (assets, contract definitions, contract negotiations, transfer processes,
+  policy definitions, policy monitor).
+- An embedded data plane with HTTP, local-file and MinIO data sources and HTTP, MinIO and Piveau data sinks.
+- The extensions `transfer-recovery`, `local-files-datasource`, `minio-files-datasource`, `minio-asset-transfer`,
+  `http-data-sink`, `catalog-ui`, `health-endpoint` and `piveau-data-sink`.
 
-To deploy the connector, create a custom `docker-compose.yml`:
+The image is built by `connector.dockerfile` in the module directory. It contains the jar only; mount a
+`connector.properties` file at `/usr/src/app/connector.properties`. The container starts the jar with
+`-Dedc.fs.config=connector.properties`.
 
-```yaml
-version: '3.8'
+### ac3-uc1
 
-services:
-  edc-connector:
-    image: your-edc-connector:latest
-    ports:
-      - "18181:18181"  # Management API
-      - "19191:19191"  # DSP Protocol
-    environment:
-      - EDC_CONNECTOR_NAME=provider
-      # Add your connector configuration
-```
+Connector for AC3 Use Case 1, with its own `connector.dockerfile`, `build.sh` and `provider.properties`.
 
-## Troubleshooting
+## Extensions
 
-### Connector Issues
+| Module | Purpose |
+|---|---|
+| `transfer-recovery` | Recovers and resumes transfer processes after a connector restart. |
+| `http-data-sink` | HTTP data sink that takes the part name into account; loads with a higher priority than the default HTTP sink. |
+| `local-files-datasource` | Data source for files on the local file system. |
+| `minio-files-datasource` | Streaming data source that polls a MinIO bucket for new objects. |
+| `minio-data-sink` | Data sink for destination data addresses of type `MinioData`. |
+| `minio-asset-transfer` | Provider-side transfer types `PresignedHttpData-PULL` and `PresignedUrl-PULL`, which hand the consumer a presigned download URL. The URL stays valid for 3600 s by default. |
+| `piveau-data-sink` | Data sink for type `PiveauData`: writes files to the MinIO/S3 data lake and notifies RabbitMQ when a CSV file is stored. See `connector/edc/extensions/piveau-data-sink/README.md`. |
+| `catalog-ui` | Web pages served by the connector for browsing the catalog, assets, contracts, agreements, negotiations and transfers. |
+| `health-endpoint` | `GET /api/health`, which reports the build SHA and build time. |
 
-**Build failures:**
-```bash
-# Clean and rebuild
-./gradlew clean build --refresh-dependencies
-```
+### catalog-ui
 
-**Test failures:**
-```bash
-# Run with detailed output
-./gradlew test --info
-```
+The catalog page is at `http://<host>:<http-port>/api/catalog`. Two optional pages are off unless configured:
 
-## Security Considerations
+- `edc.catalog.ui.submit.enabled=true` enables the dataset submission page and its upload and validation endpoints.
+- `edc.catalog.ui.asset.admin.key=<key>` enables the asset registration page; the key is sent as `X-Api-Key`.
 
-- Secure the EDC Management API with proper authentication
-- Use HTTPS for production deployments
-- Configure CORS appropriately for cross-origin requests
-- Review and apply security best practices from [EDC Security Documentation](https://eclipse-edc.github.io)
-- Never expose management APIs directly to the internet without authentication
+## Configuration
+
+Settings are read from system properties, environment variables (`EDC_PROPERTY_NAME`) and the properties file named
+by `edc.fs.config`. See the [EDC documentation](https://eclipse-edc.github.io) for the core settings.
+
+## CI/CD
+
+`deploy-dali-testbed-connector.yml` builds and pushes `ghcr.io/<owner>/6gdali-testbed-connector` on every push to
+`master` and `develop`. Only `master` builds also publish the `latest` tag. Details are in
+`.github/workflows/README.md`.
+
+## Security
+
+- Set an API key on the Management API and keep it off the public internet.
+- Use HTTPS in production.
+- Restrict CORS origins to the ones that need access.
+- Keep MinIO, database and RabbitMQ credentials in the mounted properties file or in environment variables, not in the image.
 
 ## Contributing
 
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/your-feature`)
-3. Commit your changes (`git commit -m 'Add some feature'`)
-4. Push to the branch (`git push origin feature/your-feature`)
-5. Open a Pull Request
-
-Ensure all tests pass and code follows the Checkstyle rules before submitting.
+1. Create a feature branch.
+2. Make the change and run `./gradlew build` from `connector`; tests and Checkstyle must pass.
+3. Open a pull request.
 
 ## Resources
 
-- [Eclipse EDC Documentation](https://eclipse-edc.github.io)
-- [EDC GitHub Repository](https://github.com/eclipse-edc/Connector)
-- [EDC Community Discord](https://discord.gg/n4sD9qtjMQ)
-- [Dataspace Protocol Specification](https://docs.internationaldataspaces.org/)
+- [Eclipse EDC documentation](https://eclipse-edc.github.io)
+- [EDC Connector repository](https://github.com/eclipse-edc/Connector)
+- [Dataspace Protocol specification](https://docs.internationaldataspaces.org/)
 
 ## License
 
 Apache License 2.0
-
