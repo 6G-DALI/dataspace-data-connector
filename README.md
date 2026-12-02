@@ -23,7 +23,6 @@ connector/                       Gradle build (root project "connector")
 │       └── transfer-recovery/
 ├── gradle/libs.versions.toml    Dependency versions, including the EDC version
 └── resources/                   Checkstyle configuration
-devops/6gdali/                   Deployment files and helper scripts
 .github/workflows/               CI/CD workflows (see .github/workflows/README.md)
 ```
 
